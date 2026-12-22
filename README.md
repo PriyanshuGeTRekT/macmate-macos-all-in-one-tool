@@ -23,7 +23,11 @@
 ![Swift](https://img.shields.io/badge/Swift-6-F05138?logo=swift&logoColor=white)
 [![Homebrew](https://img.shields.io/badge/Homebrew-cask-FBB040?logo=homebrew&logoColor=white)](#option-2--install-with-homebrew)
 
-[**⬇️ Download MacMate**](https://github.com/PriyanshuGeTRekT/macmate-macos-all-in-one-tool/releases/latest/download/MacMate.zip) · [Website](https://priyanshugetrekt.github.io/macmate-macos-all-in-one-tool/) · [Features](#features) · [Screenshots](#screenshots) · [Install](#installation) · [Shortcuts](#keyboard-shortcuts) · [FAQ](#faq)
+[**⬇️ Download MacMate**](https://github.com/PriyanshuGeTRekT/macmate-macos-all-in-one-tool/releases/latest/download/MacMate.zip) · [Video guide](https://youtu.be/mKAsXvMsVZE) · [Website](https://priyanshugetrekt.github.io/macmate-macos-all-in-one-tool/) · [Features](#features) · [Screenshots](#screenshots) · [Install](#installation) · [Shortcuts](#keyboard-shortcuts) · [FAQ](#faq)
+
+<br>
+
+<a href="https://github.com/PriyanshuGeTRekT/macmate-macos-all-in-one-tool/releases/latest"><img src="docs/og-image.png" width="100%" alt="MacMate: everything your menu bar is missing. Battery and energy by app, window tiling, Alt-Tab, per-app volume, keep awake and uninstaller"></a>
 
 <br>
 
@@ -64,6 +68,7 @@ MacMate is written in **Swift** with **SwiftUI** and **AppKit**, uses the system
 - [What is MacMate?](#what-is-macmate)
 - [Features](#features)
 - [Apps MacMate can replace](#apps-macmate-can-replace)
+- [Watch the guide](#watch-the-guide)
 - [Screenshots](#screenshots)
 - [Requirements](#requirements)
 - [Installation](#installation)
@@ -74,6 +79,7 @@ MacMate is written in **Swift** with **SwiftUI** and **AppKit**, uses the system
 - [Known limitations](#known-limitations)
 - [FAQ](#faq)
 - [Roadmap](#roadmap)
+- [More free tools](#more-free-tools-by-priyanshugetrekt)
 - [Contributing](#contributing)
 - [Star history](#star-history)
 - [License](#license)
@@ -191,6 +197,12 @@ MacMate is a free alternative to many popular paid and free Mac utilities:
 | Maccy, Paste, Flycut, TextSniper | Clipboard, Tools |
 
 MacMate warns you if a conflicting app is running at the same time.
+
+## Watch the guide
+
+<a href="https://youtu.be/mKAsXvMsVZE"><img src="https://img.youtube.com/vi/mKAsXvMsVZE/maxresdefault.jpg" width="560" alt="Watch the MacMate video guide on YouTube"></a>
+
+Prefer it short? Watch the Shorts: [Which app is draining your MacBook battery?](https://youtube.com/shorts/O038s3au4YM) · [Windows Snap and Alt-Tab on Mac](https://youtube.com/shorts/Lweu7Hb1s-E)
 
 ## Screenshots
 
@@ -433,6 +445,28 @@ Yes, MacMate is completely free and open source under the MIT license. It makes 
 - More languages
 
 Ideas and bug reports are welcome in [Issues](https://github.com/PriyanshuGeTRekT/macmate-macos-all-in-one-tool/issues). See the [changelog](CHANGELOG.md) for what's new in each release.
+
+## More free tools by PriyanshuGeTRekT
+
+| Tool | What it does | Platform |
+|---|---|---|
+| [Warden](https://github.com/PriyanshuGeTRekT/warden-mac-safety-check-scam-shield) | Safety check + tech-support scam shield | macOS |
+| [Hearth](https://github.com/PriyanshuGeTRekT/hearth-simple-mac-for-seniors) | Simple big-button Mac for seniors | macOS |
+| [Mulligan](https://github.com/PriyanshuGeTRekT/mulligan-undo-deleted-files-mac) | Undo deleted files on Mac | macOS |
+| [Claude Profile Switcher](https://github.com/PriyanshuGeTRekT/Claude-Code-Desktop-Switcher) | Several Claude desktop accounts at once (unofficial) | Win · Mac · Linux |
+| [AgentDeck](https://github.com/PriyanshuGeTRekT/AI-harness-Character-creator) | One GUI to configure your AI coding agents | Win · Mac · Linux |
+| [Clash Rekt Bot](https://github.com/PriyanshuGeTRekT/Clashofclans-REKTBOT) | Free Clash of Clans farming bot | Win · Mac · Linux |
+| [SoundFlip](https://github.com/PriyanshuGeTRekT/SoundFlip) | Switch audio output (headset ↔ speakers) with one hotkey | Windows |
+| [PingPulse](https://github.com/PriyanshuGeTRekT/PingPulse) | Live ping, jitter & packet-loss monitor: is it your Wi-Fi or your ISP? | Windows |
+| [ShortsCut](https://github.com/PriyanshuGeTRekT/ShortsCut) | Turn horizontal videos into 9:16 Shorts, TikToks & Reels | Windows |
+| [MonitorPin](https://github.com/PriyanshuGeTRekT/open-app-on-specific-monitor-windows) | Make any app always open on the monitor you choose | Windows |
+| [DingDetective](https://github.com/PriyanshuGeTRekT/find-usb-device-disconnect-sound-windows) | Find the device behind the random USB disconnect sound | Windows |
+| [SleepWhenDone](https://github.com/PriyanshuGeTRekT/shutdown-pc-when-download-finishes) | Shut down or sleep when a download or program finishes | Windows |
+| [WinClicker](https://github.com/PriyanshuGeTRekT/WinClicker) | Auto clicker that clicks in the background | Windows |
+| [Brightness Tray](https://github.com/PriyanshuGeTRekT/Universal-Monitor-Brightness-control) | Brightness slider for every monitor | Windows |
+| [Solstice](https://github.com/PriyanshuGeTRekT/solstice-pc-game-streaming-sunshine-moonlight) | One-click PC game streaming to a ROG Ally / handheld | Windows |
+
+More videos on the [GET REKT YouTube channel](https://www.youtube.com/channel/UCMAALSgiUMjkYTxhzrQhMsg).
 
 ## Contributing
 
