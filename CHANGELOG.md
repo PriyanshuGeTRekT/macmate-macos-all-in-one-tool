@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2
+
+- Accessibility and other permissions are kept when you update from this version on. Updating to it can still ask for them one last time
+
 ## 1.1.1
 
 - Turning off mouse acceleration now works: macOS silently refused the old setting. It applies to external mice only; the trackpad keeps its acceleration
