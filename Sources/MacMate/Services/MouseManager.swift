@@ -88,6 +88,7 @@ final class MouseManager: ObservableObject {
     @Published private(set) var devices: [PointingDevice] = []
 
     private let scroller = SmoothScroller()
+    /// Kept because the services in `pointerServices` need it.
     private var hidClient: IOHIDEventSystemClient?
     private var pollTimer: Timer?
     private var notifyPort: IONotificationPortRef?
@@ -109,7 +110,6 @@ final class MouseManager: ObservableObject {
             guard let self else { return [] }
             return MouseManager.neededInput(wheelConnected: self.wheelConnected.get())
         }) { [weak self] type, event in self?.handle(type, event) ?? false }
-        hidClient = PointerTuning.makeClient()
         watchDevices()
         panelSub = AppState.shared.$panelOpen.removeDuplicates().dropFirst().sink { [weak self] open in
             DispatchQueue.main.async {
@@ -268,7 +268,9 @@ final class MouseManager: ObservableObject {
     // MARK: Devices
 
     func refreshDevices() {
-        guard let client = hidClient, let services = IOHIDEventSystemClientCopyServices(client) as? [IOHIDServiceClient] else { return }
+        // A client keeps the device list it started with, so a mouse that was reconnected needs a new one.
+        guard let client = PointerTuning.makeClient(), let services = IOHIDEventSystemClientCopyServices(client) as? [IOHIDServiceClient] else { return }
+        defer { hidClient = client }
         var found: [String: PointingDevice] = [:]
         var handles: [String: [IOHIDServiceClient]] = [:]
         for s in services {

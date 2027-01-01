@@ -194,7 +194,6 @@ final class KeyRemapper: ObservableObject {
     private let applyLock = NSLock()
     /// Bumped on every apply; a background pass that is no longer the latest skips its work.
     private let applyGeneration = Atomic(0)
-    private var hidClient: IOHIDEventSystemClient?
     private var notifyPort: IONotificationPortRef?
     private var matchIterator: io_iterator_t = 0
     private var observers: [AnyCancellable] = []
@@ -216,7 +215,6 @@ final class KeyRemapper: ObservableObject {
         demo = false
         pairs = KeyRemapper.loadPairs()
         started = true
-        hidClient = IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault)
         EventTapHub.shared.add(needs: { [weak self] in self?.tapConfig.get().hyper == true ? [.keys] : [] }) { [weak self] type, event in
             self?.handle(type, event) ?? false
         }
@@ -234,7 +232,9 @@ final class KeyRemapper: ObservableObject {
         applyLock.lock()
         defer { applyLock.unlock() }
         let owned = KeyRemapper.loadOwned()
-        for kb in KeyRemapper.readKeyboards(client: hidClient) {
+        let client = KeyRemapper.makeClient()
+        defer { withExtendedLifetime(client) {} }
+        for kb in KeyRemapper.readKeyboards(client: client) {
             let merged = KeyRemapper.merge(existing: kb.mapping, desired: [], owned: owned)
             if merged != kb.mapping { KeyRemapper.write(merged, to: kb.service) }
         }
@@ -249,13 +249,14 @@ final class KeyRemapper: ObservableObject {
                                     externalOnly: d.bool(forKey: Keys.remapExternalOnly), pairs: pairs)
         let tap = TapConfig(hyper: config.hyper, escapeAlone: d.bool(forKey: Keys.keyboardHyperEscape))
         setTapConfig(tap)
-        let client = hidClient
         let generation = applyGeneration.get() + 1
         applyGeneration.set(generation)
         inBackground { [weak self] in
             guard let self else { return }
             self.applyLock.lock()
             guard self.applyGeneration.get() == generation else { self.applyLock.unlock(); return }
+            let client = KeyRemapper.makeClient()
+            defer { withExtendedLifetime(client) {} }
             let owned = KeyRemapper.loadOwned()
             var nowOwned = Set<KeyRemapEntry>()
             let found = KeyRemapper.readKeyboards(client: client)
@@ -387,6 +388,9 @@ final class KeyRemapper: ObservableObject {
         let mapping: [KeyRemapEntry]
     }
 
+    /// A client keeps the device list it started with, so every pass makes a new one to see reconnected keyboards.
+    private static func makeClient() -> IOHIDEventSystemClient? { IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault) }
+
     /// Every keyboard service with its current mapping. Read-only.
     static func readKeyboards(client: IOHIDEventSystemClient?) -> [ServiceInfo] {
         guard let client, let services = IOHIDEventSystemClientCopyServices(client) as? [IOHIDServiceClient] else { return [] }
@@ -402,7 +406,7 @@ final class KeyRemapper: ObservableObject {
     }
 
     /// Convenience for the self-test: reads keyboards through a fresh client.
-    static func readKeyboards() -> [ServiceInfo] { readKeyboards(client: IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault)) }
+    static func readKeyboards() -> [ServiceInfo] { readKeyboards(client: makeClient()) }
 
     private static func write(_ entries: [KeyRemapEntry], to service: IOHIDServiceClient) {
         IOHIDServiceClientSetProperty(service, hidPropertyKey as CFString, property(entries) as CFArray)
