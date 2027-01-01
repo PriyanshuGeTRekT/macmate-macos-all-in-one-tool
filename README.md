@@ -271,8 +271,14 @@ brew tap priyanshugetrekt/macmate https://github.com/PriyanshuGeTRekT/macmate-ma
 ```
 
 ```bash
+brew trust --cask priyanshugetrekt/macmate/macmate
+```
+
+```bash
 brew install --cask priyanshugetrekt/macmate/macmate
 ```
+
+Homebrew only installs apps from other people's taps after you trust them, which is what `brew trust` does. If your Homebrew doesn't know that command, skip it.
 
 The first launch still needs **Open Anyway** (step 3 above).
 
