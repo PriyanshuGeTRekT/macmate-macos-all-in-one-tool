@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.1.3
 
 - MacMate uses far less energy in the background: about an eighth of the power, and a quarter of the CPU time and wake-ups, of 1.1.2 while the Mac is idle
 - Battery, system and mouse readings wait for a signal from macOS or slow down while the panel is closed, and run at full speed as soon as it opens
 - Key presses, scrolling and media keys only reach MacMate when a feature that is switched on needs them
+- Fixed: mouse speed, mouse acceleration and key remapping were lost when a mouse or keyboard was reconnected while MacMate was running
 - Fixed: memory use grew slowly with every scroll and key press
 - Fixed: what a newly started process used before its first reading was missing from its app's energy use
 - Fixed: drag-to-edge snapping could pick the wrong display where two displays meet
