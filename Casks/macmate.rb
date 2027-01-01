@@ -1,6 +1,6 @@
 cask "macmate" do
-  version "1.1.0"
-  sha256 "72859d0a98fcc0c597b69f2b854a8d10ae7a79090f1a9e224f03d06968c9efd2"
+  version "1.1.1"
+  sha256 "5b1672da120b7bdc923fc45df5334737e4e0d092ba0475622f9c9e776881a264"
 
   url "https://github.com/PriyanshuGeTRekT/macmate-macos-all-in-one-tool/releases/download/v#{version}/MacMate-#{version}.zip"
   name "MacMate"
