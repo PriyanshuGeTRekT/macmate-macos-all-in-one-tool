@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Turning off mouse acceleration now works: macOS silently refused the old setting. It applies to external mice only; the trackpad keeps its acceleration
+- Mouse speed and acceleration come back after reconnecting the mouse or waking the Mac, and return to the system setting when you switch them off or quit
+- MacMate says so when a mouse does not accept the pointer settings
+
 ## 1.1.0
 
 - Battery history: charge level over 24 hours or 7 days, and the apps that used the most energy

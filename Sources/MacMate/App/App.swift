@@ -298,6 +298,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         BatteryHistory.shared.save()
         KeyRemapper.shared.restoreOnQuit()
+        MouseManager.shared.restoreOnQuit()
         AudioMixer.shared.shutdown()
         KeepAwake.shared.stop()
         DisplayDimmer.shared.reset()

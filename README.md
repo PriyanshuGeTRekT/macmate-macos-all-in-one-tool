@@ -121,7 +121,7 @@ MacMate is written in **Swift** with **SwiftUI** and **AppKit**, uses the system
 - **Reverse scroll direction for the mouse only** while the trackpad keeps natural scrolling.
 - **Smooth scrolling** for notched scroll wheels, adjustable **scroll speed**, and horizontal wheel reversal.
 - **Remap the middle, back and forward mouse buttons** to Back, Forward, Mission Control, App Exposé, Show Desktop, switch Spaces, Copy, Paste, Close Tab or Play/Pause.
-- **Separate mouse tracking speed** and an option to **turn off mouse acceleration**.
+- **Turn off mouse acceleration** for external mice only, while the trackpad keeps its own, plus a **separate mouse tracking speed**.
 - **Caps Lock as a Hyper key:** hold it for `⌃⌥⇧⌘`, tap it alone for Escape.
 - **Key remapping** for all keyboards or external keyboards only, with a one-click **swap ⌘ Command and ⌥ Option** for Windows PC keyboards.
 - **Hold `⌘Q` to quit**, so you never quit an app by accident.
@@ -386,7 +386,7 @@ The per-app figures cover processor energy. The display, graphics, radios and th
 - **External monitor brightness** needs a monitor that supports DDC/CI over the port you use (some docks and HDMI adapters block it); MacMate falls back to dimming in software.
 - **Per-app volume** can briefly play an app at full volume (about a tenth of a second) before its saved level is re-applied.
 - **Window thumbnails** need Screen Recording permission, which macOS applies after MacMate restarts; minimized windows and windows on other Spaces show the app icon.
-- **Mouse tracking speed and acceleration settings are experimental** and may not apply to every mouse.
+- **Mouse tracking speed and acceleration** may not apply to every mouse; MacMate tells you when a mouse does not accept them. Apple's Magic Mouse keeps its system settings.
 - **Protected folders.** macOS hides some app data from other apps; MacMate labels these "Protected" and asks Finder to move them.
 - **Not included:** hiding menu bar icons (macOS 27 changed how the menu bar works) and charge limiting (built into macOS).
 

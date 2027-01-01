@@ -115,6 +115,7 @@ enum SelfTest {
             check("pointing devices enumerated", !mouse.devices.isEmpty)
         }
         check("built-in trackpad not treated as a mouse", !mouse.devices.contains { $0.isThirdPartyMouse && $0.name.lowercased().contains("apple") })
+        runPointerTests()
 
         print("== Uninstaller")
         func m(_ e: String, _ id: String, _ n: String, name: Bool = true, suffix: Bool = false, others: [String] = []) -> Bool {
