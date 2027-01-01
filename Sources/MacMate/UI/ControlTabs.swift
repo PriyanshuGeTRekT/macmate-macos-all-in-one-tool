@@ -230,7 +230,7 @@ struct InputTab: View {
                     actionPicker("Forward side button", $button4)
                 }
                 Section {
-                    Toggle("Turn off pointer acceleration", isOn: $linear)
+                    Toggle("Turn off mouse acceleration", isOn: $linear)
                         .onChange(of: linear) { _, _ in mouse.pointerSettingsChanged() }
                     Toggle("Separate tracking speed for mice", isOn: $speedOverride)
                         .onChange(of: speedOverride) { _, _ in mouse.pointerSettingsChanged() }
@@ -241,10 +241,14 @@ struct InputTab: View {
                             }
                         }
                     }
+                    if !mouse.pointerRefused.isEmpty {
+                        Label("Not accepted by \(mouse.pointerRefused.joined(separator: ", ")).", systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.orange)
+                    }
                 } header: {
                     Text("Pointer")
                 } footer: {
-                    Text("Pointer settings are sent to each mouse when it connects. Unplug and reconnect the mouse to go back to the system setting.")
+                    Text("With acceleration off, the pointer moves the same distance however fast you move the mouse. The trackpad keeps its acceleration. Switch these off or quit MacMate to go back to the system setting.")
                 }
             }
             .disabled(!enabled)

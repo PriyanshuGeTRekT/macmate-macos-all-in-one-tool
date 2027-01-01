@@ -87,13 +87,15 @@ final class MouseManager: ObservableObject {
     private let scroller = SmoothScroller()
     private var hidClient: IOHIDEventSystemClient?
     private var pollTimer: Timer?
-    private var appliedTo = Set<String>()
+    private var pointerServices: [IOHIDServiceClient] = []
+    /// Names of connected mice that did not accept the pointer settings.
+    @Published private(set) var pointerRefused: [String] = []
 
     var thirdPartyMice: [PointingDevice] { devices.filter(\.isThirdPartyMouse) }
 
     func start() {
         EventTapHub.shared.add { [weak self] type, event in self?.handle(type, event) ?? false }
-        hidClient = IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault)
+        hidClient = PointerTuning.makeClient()
         refreshDevices()
         pollTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in self?.refreshDevices() }
         pollTimer?.tolerance = 1
@@ -216,31 +218,40 @@ final class MouseManager: ObservableObject {
         applyPointerSettings(to: handles)
     }
 
-    /// Forces the pointer settings to be re-sent, e.g. after a slider changes.
-    func pointerSettingsChanged() {
-        appliedTo.removeAll()
-        refreshDevices()
+    /// Applies the pointer settings right away, e.g. after a switch or slider changes.
+    func pointerSettingsChanged() { refreshDevices() }
+
+    /// Gives every mouse its System Settings values back. Call from applicationWillTerminate.
+    func restoreOnQuit() {
+        guard UserDefaults.standard.bool(forKey: Keys.mousePointerOwned) else { return }
+        let system = PointerTuning.system()
+        for s in pointerServices { PointerTuning.apply(system, to: s) }
+        UserDefaults.standard.set(false, forKey: Keys.mousePointerOwned)
     }
 
+    /// Runs on every device refresh. It compares before it writes, so a mouse that was reconnected, or reset
+    /// by sleep or System Settings, gets its values again, and a mouse that has them is left alone.
     private func applyPointerSettings(to handles: [String: [IOHIDServiceClient]]) {
+        pointerServices = handles.values.flatMap { $0 }
         let d = UserDefaults.standard
-        appliedTo.formIntersection(Set(handles.keys))
-        guard d.bool(forKey: Keys.mouseEnabled) else { return }
-        let override = d.bool(forKey: Keys.mouseSpeedOverride), linear = d.bool(forKey: Keys.mouseLinear)
-        guard override || linear else { return }
-        for (id, services) in handles where !appliedTo.contains(id) {
-            for s in services {
-                if override {
-                    // Same scale as System Settings › Mouse › Tracking speed (0…3), as 16.16 fixed point.
-                    let fixed = Int(max(0, min(3, d.double(forKey: Keys.mouseSpeed))) * 65536)
-                    IOHIDServiceClientSetProperty(s, "HIDMouseAcceleration" as CFString, NSNumber(value: fixed))
-                }
-                if linear {
-                    IOHIDServiceClientSetProperty(s, "HIDUseLinearScalingMouseAcceleration" as CFString, NSNumber(value: 1))
-                }
-            }
-            appliedTo.insert(id)
+        let system = PointerTuning.system()
+        guard let wanted = PointerTuning.wanted(enabled: d.bool(forKey: Keys.mouseEnabled), accelerationOff: d.bool(forKey: Keys.mouseLinear),
+                                                speedOverride: d.bool(forKey: Keys.mouseSpeedOverride), speed: d.double(forKey: Keys.mouseSpeed),
+                                                system: system) else {
+            // The flag survives a crash, so values left behind by one are still undone.
+            restoreOnQuit()
+            if !pointerRefused.isEmpty { pointerRefused = [] }
+            return
         }
+        if !d.bool(forKey: Keys.mousePointerOwned) { d.set(true, forKey: Keys.mousePointerOwned) }
+        var refused: [String] = []
+        for (id, services) in handles {
+            // A receiver can expose several pointer services; one that works is enough.
+            let results = services.map { PointerTuning.apply(wanted, to: $0) }
+            if !results.contains(true) { refused.append(devices.first { $0.id == id }?.name ?? "Mouse") }
+        }
+        refused.sort()
+        if refused != pointerRefused { pointerRefused = refused }
     }
 }
 

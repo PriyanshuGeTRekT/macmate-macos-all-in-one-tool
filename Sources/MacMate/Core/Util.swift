@@ -140,6 +140,8 @@ enum Keys {
     static let mouseLinear = "mouse.linear"
     static let mouseSpeedOverride = "mouse.speedOverride"
     static let mouseSpeed = "mouse.speed"
+    /// True while mice carry pointer values set by MacMate.
+    static let mousePointerOwned = "mouse.pointerOwned"
     // Clipboard
     static let clipEnabled = "clip.enabled"
     static let clipAutoPaste = "clip.autoPaste"
