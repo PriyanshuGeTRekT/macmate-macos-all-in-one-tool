@@ -433,7 +433,9 @@ final class DisplayControl: ObservableObject {
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { _ in
             DisplayControl.shared.scheduleRescan()
         }
-        EventTapHub.shared.add { [weak self] type, event in self?.handleEvent(type, event) ?? false }
+        EventTapHub.shared.add(needs: { [weak self] in
+            self?.ddcReady.get().isEmpty == false && UserDefaults.standard.bool(forKey: Keys.displaysBrightnessKeys) ? [.mediaKeys] : []
+        }) { [weak self] type, event in self?.handleEvent(type, event) ?? false }
         rescan()
     }
 
@@ -532,7 +534,10 @@ final class DisplayControl: ObservableObject {
         onMain { [self] in
             guard gen == generation else { return }
             change(&displays)
-            ddcReady.set(Set(displays.filter(\.isDDC).map(\.id)))
+            let ready = Set(displays.filter(\.isDDC).map(\.id))
+            guard ready != ddcReady.get() else { return }
+            ddcReady.set(ready)
+            EventTapHub.shared.update()
         }
     }
 

@@ -56,6 +56,8 @@ final class AppState: ObservableObject {
 /// Everything that runs in the background, started once at launch.
 enum Services {
     private static var permissionTimer: Timer?
+    private static var permissionObserver: NSObjectProtocol?
+    private static var panelSub: AnyCancellable?
 
     static func startAll() {
         UserDefaults.registerMacMateDefaults()
@@ -95,15 +97,28 @@ enum Services {
         Updater.shared.start()
 
         EventTapHub.shared.startIfPossible()
-        // Pick up the Accessibility grant as soon as the user flips the switch – no relaunch needed.
-        permissionTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { _ in
-            let granted = Permissions.accessibility
-            if granted != AppState.shared.accessibilityGranted { AppState.shared.accessibilityGranted = granted }
-            if granted { EventTapHub.shared.startIfPossible() }
+        // Pick up the Accessibility grant as soon as the user flips the switch, no relaunch needed.
+        // macOS posts this when any app's access changes, just before the new answer is there.
+        permissionObserver = DistributedNotificationCenter.default().addObserver(forName: .init("com.apple.accessibility.api"), object: nil, queue: .main) { _ in
+            for delay in [0.3, 1.5] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { checkPermission() } }
         }
-        permissionTimer?.tolerance = 0.5
+        panelSub = AppState.shared.$panelOpen.removeDuplicates().filter { $0 }.sink { _ in DispatchQueue.main.async { checkPermission() } }
+        checkPermission()
     }
 
+    private static func checkPermission() {
+        let granted = Permissions.accessibility
+        if granted != AppState.shared.accessibilityGranted { AppState.shared.accessibilityGranted = granted }
+        if granted { EventTapHub.shared.startIfPossible() }
+        // Without access a slow check stays as a safety net; with it nothing has to run.
+        if granted {
+            permissionTimer?.invalidate()
+            permissionTimer = nil
+        } else if permissionTimer == nil {
+            permissionTimer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { _ in checkPermission() }
+            permissionTimer?.tolerance = 2
+        }
+    }
 }
 
 /// Opens and closes the menu bar panel from code (hotkeys, "paste and dismiss").
@@ -174,6 +189,11 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
     func popoverDidClose(_ notification: Notification) {
         AppState.shared.panelOpen = false
         popover.contentViewController = nil
+        // Icons of every app ever listed would otherwise stay in memory until MacMate quits.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            guard !AppState.shared.panelOpen else { return }
+            IconCache.shared.clear()
+        }
     }
 
     // MARK: Menu bar text and glyphs

@@ -66,6 +66,10 @@ enum SelfTest {
         let released = !shell("/usr/bin/pmset", ["-g", "assertions"]).out.contains("MacMate Keep Awake")
         check("assertion held while active", held)
         check("assertion released on stop", released)
+        KeepAwake.shared.start(minutes: 1.5 / 60)
+        let started = KeepAwake.shared.isActive
+        spin(3)
+        check("ends by itself with the panel closed", started && !KeepAwake.shared.isActive)
 
         print("== Window geometry")
         let area = CGRect(x: 0, y: 25, width: 1512, height: 900)
@@ -74,12 +78,12 @@ enum SelfTest {
         let l = ScreenGeometry.target(for: TileAction.leftHalf.unitRect!, in: area, gap: 10)
         let r = ScreenGeometry.target(for: TileAction.rightHalf.unitRect!, in: area, gap: 10)
         check("gap between halves", r.minX - l.maxX == 10 && l.minX == 10, "\(l) | \(r)")
-        if let screen = NSScreen.main {
+        for (i, screen) in NSScreen.screens.enumerated() {
             let f = screen.frame
-            check("snap zone left edge", DragSnapper.zone(at: CGPoint(x: f.minX + 1, y: f.midY)).0 == .leftHalf)
-            check("snap zone top-right corner", DragSnapper.zone(at: CGPoint(x: f.maxX - 1, y: f.maxY - 20)).0 == .topRight)
-            check("snap zone top", DragSnapper.zone(at: CGPoint(x: f.midX, y: f.maxY - 1)).0 == .maximize)
-            check("no snap in middle", DragSnapper.zone(at: CGPoint(x: f.midX, y: f.midY)).0 == nil)
+            check("snap zone left edge, display \(i + 1)", DragSnapper.zone(at: CGPoint(x: f.minX + 1, y: f.midY)).0 == .leftHalf)
+            check("snap zone top-right corner, display \(i + 1)", DragSnapper.zone(at: CGPoint(x: f.maxX - 1, y: f.maxY - 20)).0 == .topRight)
+            check("snap zone top, display \(i + 1)", DragSnapper.zone(at: CGPoint(x: f.midX, y: f.maxY - 1)).0 == .maximize)
+            check("no snap in middle, display \(i + 1)", DragSnapper.zone(at: CGPoint(x: f.midX, y: f.midY)).0 == nil)
         }
         check("hotkeys unique", Set(TileAction.allCases.map(\.keyCode)).count == TileAction.allCases.count)
         check("accessibility state readable", true, Permissions.accessibility ? "granted" : "not granted to this binary")
@@ -116,6 +120,7 @@ enum SelfTest {
         }
         check("built-in trackpad not treated as a mouse", !mouse.devices.contains { $0.isThirdPartyMouse && $0.name.lowercased().contains("apple") })
         runPointerTests()
+        efficiencyTests()
 
         print("== Uninstaller")
         func m(_ e: String, _ id: String, _ n: String, name: Bool = true, suffix: Bool = false, others: [String] = []) -> Bool {

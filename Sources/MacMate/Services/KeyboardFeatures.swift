@@ -34,7 +34,7 @@ final class KeyboardFeatures: ObservableObject {
     private var lockWindow: NSWindow?
 
     func start() {
-        EventTapHub.shared.add { [weak self] type, event in self?.handle(type, event) ?? false }
+        EventTapHub.shared.add(needs: { [weak self] in self?.neededInput ?? [] }) { [weak self] type, event in self?.handle(type, event) ?? false }
         let update: (NSRunningApplication?) -> Void = { [weak self] app in
             self?.frontBundle.set(app?.bundleIdentifier ?? "")
             self?.frontName.set(app?.localizedName ?? "this app")
@@ -44,6 +44,11 @@ final class KeyboardFeatures: ObservableObject {
                                                           object: nil, queue: .main) { note in
             update(note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)
         }
+    }
+
+    var neededInput: Set<EventTapHub.Input> {
+        let d = UserDefaults.standard
+        return locked.get() || d.bool(forKey: Keys.cmdQGuard) || d.bool(forKey: Keys.finderCut) ? [.keys] : []
     }
 
     // MARK: Tap thread
@@ -119,6 +124,7 @@ final class KeyboardFeatures: ObservableObject {
             return
         }
         locked.set(true)
+        EventTapHub.shared.update()
         keyboardLocked = true
         guard let screen = NSScreen.main else { return }
         let w = NSWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
@@ -134,6 +140,7 @@ final class KeyboardFeatures: ObservableObject {
 
     func unlockKeyboard() {
         locked.set(false)
+        EventTapHub.shared.update()
         keyboardLocked = false
         lockWindow?.orderOut(nil)
         lockWindow = nil

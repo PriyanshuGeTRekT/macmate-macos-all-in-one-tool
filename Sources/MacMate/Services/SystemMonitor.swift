@@ -51,9 +51,11 @@ final class SystemMonitor: ObservableObject {
     @Published private(set) var downHistory: [Double] = []
     @Published private(set) var upHistory: [Double] = []
 
-    private let queue = DispatchQueue(label: "macmate.system", qos: .utility)
+    private let queue = DispatchQueue(label: "macmate.system", qos: .utility, autoreleaseFrequency: .workItem)
     private var timer: DispatchSourceTimer?
-    private var interval: TimeInterval = 5
+    private var interval: TimeInterval = 0
+    private var fast = false
+    private var settingsObserver: NSObjectProtocol?
     private var prevTicks: [[UInt32]] = []
     private var prevNet: (rx: UInt64, tx: UInt64, at: UInt64)?
     private var diskCounter = 0
@@ -62,11 +64,23 @@ final class SystemMonitor: ObservableObject {
 
     func start() {
         queue.async { self.sample() }
-        schedule()
+        updateInterval()
+        settingsObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.updateInterval()
+        }
     }
 
     func setFast(_ fast: Bool) {
-        let new: TimeInterval = fast ? 1.5 : 5
+        self.fast = fast
+        updateInterval()
+    }
+
+    /// The slowest rhythm only keeps the graphs from starting empty.
+    static func interval(panelOpen: Bool, inMenuBar: Bool) -> TimeInterval { panelOpen ? 1.5 : inMenuBar ? 5 : 30 }
+
+    private func updateInterval() {
+        let d = UserDefaults.standard
+        let new = SystemMonitor.interval(panelOpen: fast, inMenuBar: d.bool(forKey: Keys.barShowCPU) || d.bool(forKey: Keys.barShowNet))
         guard new != interval else { return }
         interval = new
         schedule()
@@ -75,7 +89,7 @@ final class SystemMonitor: ObservableObject {
     private func schedule() {
         timer?.cancel()
         let t = DispatchSource.makeTimerSource(queue: queue)
-        t.schedule(deadline: .now() + interval, repeating: interval, leeway: .milliseconds(100))
+        t.schedule(deadline: .now() + min(interval, 5), repeating: interval, leeway: interval < 30 ? .milliseconds(100) : .seconds(10))
         t.setEventHandler { [weak self] in self?.sample() }
         t.resume()
         timer = t

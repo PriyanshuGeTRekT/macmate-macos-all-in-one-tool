@@ -123,7 +123,7 @@ Keep each tab fitting the 400 × 620 pt panel. Put rarely used options behind a 
 - Do work off the main thread when it can take time (file scans, energy sampling), and publish results back on the main thread.
 - **Privacy:** no network requests other than the existing update check, no analytics, no logging of user data.
 - **Safety:** anything that removes files must move them to the Trash and go through the uninstaller's safety rules.
-- Keep it light. MacMate should stay near 0% CPU when idle; avoid timers that run while the panel is closed unless the feature needs them.
+- Keep it light. MacMate should stay near 0% CPU when idle; avoid timers that run while the panel is closed unless the feature needs them. A feature that uses the event tap tells `EventTapHub.add(needs:)` which input it needs with its current settings.
 
 ## Pull requests
 

@@ -217,7 +217,9 @@ final class KeyRemapper: ObservableObject {
         pairs = KeyRemapper.loadPairs()
         started = true
         hidClient = IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault)
-        EventTapHub.shared.add { [weak self] type, event in self?.handle(type, event) ?? false }
+        EventTapHub.shared.add(needs: { [weak self] in self?.tapConfig.get().hyper == true ? [.keys] : [] }) { [weak self] type, event in
+            self?.handle(type, event) ?? false
+        }
         // Caps Lock only becomes F18 once the tap can turn F18 back into modifiers.
         AppState.shared.$accessibilityGranted.removeDuplicates().dropFirst()
             .sink { [weak self] _ in DispatchQueue.main.async { self?.apply() } }
@@ -448,6 +450,7 @@ final class KeyRemapper: ObservableObject {
     func setTapConfig(_ config: TapConfig) {
         if config != tapConfig.get() { hyperState.set(HyperState()) }
         tapConfig.set(config)
+        EventTapHub.shared.update()
     }
 
     func handle(_ type: CGEventType, _ e: CGEvent) -> Bool {

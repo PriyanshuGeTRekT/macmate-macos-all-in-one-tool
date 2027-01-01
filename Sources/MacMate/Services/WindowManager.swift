@@ -323,6 +323,7 @@ final class DragSnapper {
     private var initialFrame: CGRect?
     private var moving = false
     private var lookedUp = false
+    private var dragStart = (at: CGPoint.zero, time: TimeInterval(0))
     private var lastCheck: TimeInterval = 0
     private var zone: TileAction?
     private lazy var overlay = SnapOverlay()
@@ -346,10 +347,12 @@ final class DragSnapper {
     }
 
     private func dragged() {
-        guard Permissions.accessibility else { return }
+        if lookedUp, window == nil { return } // Not a window: nothing to do until the next click.
         let mouse = NSEvent.mouseLocation
         if !lookedUp {
             lookedUp = true
+            dragStart = (mouse, ProcessInfo.processInfo.systemUptime)
+            guard Permissions.accessibility else { return }
             let p = CGPoint(x: mouse.x, y: ScreenGeometry.primaryHeight - mouse.y)
             if let w = AX.window(at: p) {
                 window = w
@@ -365,7 +368,12 @@ final class DragSnapper {
             let sameSize = abs(now.width - initialFrame.width) < 2 && abs(now.height - initialFrame.height) < 2
             let moved = abs(now.minX - initialFrame.minX) > 3 || abs(now.minY - initialFrame.minY) > 3
             if !sameSize { self.window = nil; return } // a resize, not a move
-            if moved { moving = true } else { return }
+            if !moved {
+                // The window stayed put while the pointer travelled: text is being selected, or a file dragged.
+                if t - dragStart.time > 0.7, hypot(mouse.x - dragStart.at.x, mouse.y - dragStart.at.y) > 120 { self.window = nil }
+                return
+            }
+            moving = true
         }
         let (newZone, screen) = DragSnapper.zone(at: mouse)
         if newZone != zone {
@@ -394,7 +402,9 @@ final class DragSnapper {
 
     /// Which tile the cursor is asking for, given a Cocoa-coordinate mouse location.
     static func zone(at mouse: CGPoint) -> (TileAction?, NSScreen?) {
-        guard let screen = NSScreen.screens.first(where: { $0.frame.insetBy(dx: -1, dy: -1).contains(mouse) }) else { return (nil, nil) }
+        // At the far edge the pointer can sit just outside the frame. Where two displays meet, the one it is on wins.
+        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(mouse) })
+            ?? NSScreen.screens.first(where: { $0.frame.insetBy(dx: -1, dy: -1).contains(mouse) }) else { return (nil, nil) }
         let f = screen.frame
         let edge: CGFloat = 6
         let corner = f.height * 0.22

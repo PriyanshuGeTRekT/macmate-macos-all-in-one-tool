@@ -58,7 +58,7 @@ MacMate is written in **Swift** with **SwiftUI** and **AppKit**, uses the system
 | | |
 |---|---|
 | 🍏 **Native** | Swift, SwiftUI and AppKit. No Electron, no web views, no background helpers. |
-| 🪶 **Lightweight** | About 0.1% CPU and 16 MB of memory while idle (measured on a MacBook Pro with M2 Pro). |
+| 🪶 **Lightweight** | About 0.05% CPU and 18 MB of memory while idle (measured on a MacBook Pro with M2 Pro). |
 | 🔒 **Private** | No analytics, no accounts, no tracking. The only network request is the optional update check. |
 | 💸 **Free & open source** | MIT licensed. No subscription, no paywall, no "Pro" tier. |
 | 🧪 **Tested** | A built-in self-test runs more than 400 checks on your own hardware. |
@@ -326,7 +326,7 @@ MacMate asks for each permission only when you use the feature that needs it.
 | **System Audio Recording** | Per-app volume (sound is routed through MacMate; nothing is recorded or saved) |
 | **Calendars** | The Calendar tab and meeting countdown |
 
-1. Open the **Windows** or **Mouse & Keyboard** section and click **Open Privacy & Security Settings**, then switch MacMate on. It takes effect within a couple of seconds.
+1. Open the **Windows** or **Mouse & Keyboard** section and click **Open Privacy & Security Settings**, then switch MacMate on. It takes effect within a few seconds.
 2. Turn on **Open at Login** in **Settings** if you want MacMate to start with your Mac.
 3. Quit any app that does the same job (see the table above). MacMate tells you if it finds one running.
 

@@ -57,13 +57,14 @@ final class EnergyMonitor: ObservableObject {
         var lastSeen: Int = 0
     }
 
-    private let queue = DispatchQueue(label: "macmate.energy", qos: .utility)
+    private let queue = DispatchQueue(label: "macmate.energy", qos: .utility, autoreleaseFrequency: .workItem)
     private var timer: DispatchSourceTimer?
     private var procs: [pid_t: ProcState] = [:]
     private var groups: [String: Group] = [:]
     private var lastSample: UInt64 = 0
+    private var lastSampleAbs: UInt64 = 0
     private var tick = 0
-    private var interval: TimeInterval = 10
+    private var interval: TimeInterval = 30
     private var timebase = mach_timebase_info_data_t()
     private let responsible: ResponsibleFn? = {
         guard let sym = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "responsibility_get_pid_responsible_for_pid") else { return nil }
@@ -77,9 +78,10 @@ final class EnergyMonitor: ObservableObject {
         schedule()
     }
 
-    /// Sample quickly while the panel is open, slowly when it is not.
+    /// Sample quickly while the panel is open, slowly when it is not. The kernel keeps counting in between,
+    /// so a slow rhythm loses nothing for apps that stay open.
     func setFast(_ fast: Bool) {
-        let new: TimeInterval = fast ? 2 : 10
+        let new: TimeInterval = fast ? 2 : 30
         guard new != interval else { return }
         interval = new
         schedule()
@@ -106,7 +108,9 @@ final class EnergyMonitor: ObservableObject {
     private func schedule() {
         timer?.cancel()
         let t = DispatchSource.makeTimerSource(queue: queue)
-        t.schedule(deadline: .now() + interval, repeating: interval, leeway: .milliseconds(200))
+        // An open panel gets fresh numbers at once; in the background macOS may pick the moment.
+        let fast = interval < 30
+        t.schedule(deadline: .now() + (fast ? 0.1 : interval), repeating: interval, leeway: fast ? .milliseconds(200) : .seconds(10))
         t.setEventHandler { [weak self] in self?.sample() }
         t.resume()
         timer = t
@@ -119,9 +123,12 @@ final class EnergyMonitor: ObservableObject {
     // MARK: Sampling
 
     func sample() {
-        let now = nanos(mach_absolute_time())
+        let nowAbs = mach_absolute_time()
+        let now = nanos(nowAbs)
         let dt = lastSample == 0 ? 0 : Double(now - lastSample) / 1e9
+        let previousAbs = lastSampleAbs
         lastSample = now
+        lastSampleAbs = nowAbs
         tick += 1
 
         var pids = [pid_t](repeating: 0, count: 8192)
@@ -153,6 +160,8 @@ final class EnergyMonitor: ObservableObject {
                 procs[pid]?.lastCPU = cpu
             } else {
                 key = resolveGroup(for: pid)
+                // Started since the last look: everything it used so far belongs to this interval.
+                if previousAbs > 0, ri.ri_proc_start_abstime > previousAbs { dE = ri.ri_energy_nj; dCPU = cpu }
                 procs[pid] = ProcState(startAbs: ri.ri_proc_start_abstime, lastEnergy: ri.ri_energy_nj, lastCPU: cpu, key: key)
             }
             var a = acc[key] ?? Acc()
@@ -178,8 +187,8 @@ final class EnergyMonitor: ObservableObject {
             var cpuPct = 0.0
             if dt > 0.2 {
                 let inst = joules / dt
-                // Light smoothing so a 2 s spike doesn't make the list jump around.
-                watts = g.ema.map { $0 * 0.55 + inst * 0.45 } ?? inst
+                let weight = EnergyMonitor.weight(seconds: dt)
+                watts = g.ema.map { $0 * (1 - weight) + inst * weight } ?? inst
                 g.ema = watts
                 cpuPct = Double(nanos(a.dCPU)) / (dt * 1e9) * 100
             }
@@ -202,6 +211,10 @@ final class EnergyMonitor: ObservableObject {
             self.sessionJoules = session
         }
     }
+
+    /// Light smoothing so a 2 s spike doesn't make the list jump around. A reading over half a minute
+    /// is already an average and counts almost fully.
+    static func weight(seconds: Double) -> Double { 1 - pow(0.55, seconds / 2) }
 
     // MARK: Grouping
 

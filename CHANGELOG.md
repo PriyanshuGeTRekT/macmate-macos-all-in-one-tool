@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- MacMate uses far less energy in the background: about an eighth of the power, and a quarter of the CPU time and wake-ups, of 1.1.2 while the Mac is idle
+- Battery, system and mouse readings wait for a signal from macOS or slow down while the panel is closed, and run at full speed as soon as it opens
+- Key presses, scrolling and media keys only reach MacMate when a feature that is switched on needs them
+- Fixed: memory use grew slowly with every scroll and key press
+- Fixed: what a newly started process used before its first reading was missing from its app's energy use
+- Fixed: drag-to-edge snapping could pick the wrong display where two displays meet
+
 ## 1.1.2
 
 - Accessibility and other permissions are kept when you update from this version on. Updating to it can still ask for them one last time

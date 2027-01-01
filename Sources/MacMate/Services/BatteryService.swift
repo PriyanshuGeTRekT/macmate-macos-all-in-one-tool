@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import IOKit
 import IOKit.ps
@@ -56,11 +57,23 @@ final class BatteryService: ObservableObject {
 
     private var timer: Timer?
     private var runLoopSource: CFRunLoopSource?
+    private var panelSub: AnyCancellable?
+    private var panelIsOpen = false
+    private var settingsObserver: NSObjectProtocol?
 
     func start() {
         refresh()
-        timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.refresh() }
-        timer?.tolerance = 1
+        schedule()
+        panelSub = AppState.shared.$panelOpen.removeDuplicates().dropFirst().sink { [weak self] open in
+            DispatchQueue.main.async {
+                self?.panelIsOpen = open
+                if open { self?.refresh() }
+                self?.schedule()
+            }
+        }
+        settingsObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.schedule()
+        }
         let ctx = Unmanaged.passUnretained(self).toOpaque()
         if let src = IOPSNotificationCreateRunLoopSource({ ctx in
             guard let ctx else { return }
@@ -69,6 +82,18 @@ final class BatteryService: ObservableObject {
             runLoopSource = src
             CFRunLoopAddSource(CFRunLoopGetMain(), src, .commonModes)
         }
+    }
+
+    /// macOS reports every change of the charge level, the charger and the time left by itself (see start()).
+    /// Only the live power reading needs a timer, and only while it is on screen.
+    static func interval(panelOpen: Bool, wattsInMenuBar: Bool) -> TimeInterval { panelOpen ? 5 : wattsInMenuBar ? 10 : 120 }
+
+    private func schedule() {
+        let seconds = BatteryService.interval(panelOpen: panelIsOpen, wattsInMenuBar: UserDefaults.standard.bool(forKey: Keys.barShowWatts))
+        guard seconds != timer?.timeInterval else { return }
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: true) { [weak self] _ in self?.refresh() }
+        timer?.tolerance = seconds / 4
     }
 
     func refresh() {

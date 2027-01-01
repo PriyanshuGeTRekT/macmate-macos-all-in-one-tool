@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import Combine
 import IOKit
 import IOKit.hid
 import IOKit.hidsystem
@@ -74,6 +75,8 @@ struct PointingDevice: Identifiable, Equatable {
     var productID: Int
     var transport: String
     var isThirdPartyMouse: Bool
+    /// Trackpads and the Magic Mouse scroll in pixels and are never changed; anything else may have a real wheel.
+    var mayHaveWheel = false
     var battery: Int?
 }
 
@@ -87,6 +90,14 @@ final class MouseManager: ObservableObject {
     private let scroller = SmoothScroller()
     private var hidClient: IOHIDEventSystemClient?
     private var pollTimer: Timer?
+    private var notifyPort: IONotificationPortRef?
+    private var deviceIterators: [io_iterator_t] = [0, 0]
+    private var pendingRefresh: [DispatchWorkItem] = []
+    private var observers: [NSObjectProtocol] = []
+    private var panelSub: AnyCancellable?
+    private var panelIsOpen = false
+    private var settingsInFront = NSWorkspace.shared.frontmostApplication?.bundleIdentifier == MouseManager.settingsID
+    private let wheelConnected = Atomic(false)
     private var pointerServices: [String: [IOHIDServiceClient]] = [:]
     /// Names of connected mice that did not accept the pointer settings, or did not go back to the system ones.
     @Published private(set) var pointerRefused: [String] = []
@@ -94,16 +105,89 @@ final class MouseManager: ObservableObject {
     var thirdPartyMice: [PointingDevice] { devices.filter(\.isThirdPartyMouse) }
 
     func start() {
-        EventTapHub.shared.add { [weak self] type, event in self?.handle(type, event) ?? false }
+        EventTapHub.shared.add(needs: { [weak self] in
+            guard let self else { return [] }
+            return MouseManager.neededInput(wheelConnected: self.wheelConnected.get())
+        }) { [weak self] type, event in self?.handle(type, event) ?? false }
         hidClient = PointerTuning.makeClient()
+        watchDevices()
+        panelSub = AppState.shared.$panelOpen.removeDuplicates().dropFirst().sink { [weak self] open in
+            DispatchQueue.main.async {
+                self?.panelIsOpen = open
+                self?.refreshDevices()
+            }
+        }
         refreshDevices()
-        pollTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in self?.refreshDevices() }
-        pollTimer?.tolerance = 1
+    }
+
+    static func neededInput(wheelConnected: Bool, _ d: UserDefaults = .standard) -> Set<EventTapHub.Input> {
+        guard d.bool(forKey: Keys.mouseEnabled) else { return [] }
+        var needed: Set<EventTapHub.Input> = []
+        if wheelConnected, d.bool(forKey: Keys.mouseReverse) || d.bool(forKey: Keys.mouseReverseH) || d.bool(forKey: Keys.mouseSmooth)
+            || abs(d.double(forKey: Keys.mouseScrollSpeed) - 1) > 0.01 { needed.insert(.scroll) }
+        let actions = [Keys.mouseButton2, Keys.mouseButton3, Keys.mouseButton4].compactMap { MouseAction(rawValue: d.string(forKey: $0) ?? "") }
+        if actions.contains(where: { $0 != .passThrough }) { needed.insert(.buttons) }
+        return needed
+    }
+
+    /// Devices are read again when one comes or goes, after waking, and when System Settings is left,
+    /// because those are the moments a mouse loses the values it was given.
+    private func watchDevices() {
+        if let port = IONotificationPortCreate(kIOMainPortDefault) {
+            notifyPort = port
+            CFRunLoopAddSource(CFRunLoopGetMain(), IONotificationPortGetRunLoopSource(port).takeUnretainedValue(), .commonModes)
+            let changed: IOServiceMatchingCallback = { _, iterator in
+                if KeyRemapper.drain(iterator) > 0 { MouseManager.shared.refreshSoon() }
+            }
+            for (i, kind) in [kIOFirstMatchNotification, kIOTerminatedNotification].enumerated() {
+                if IOServiceAddMatchingNotification(port, kind, IOServiceMatching("IOHIDEventService"), changed, nil,
+                                                    &deviceIterators[i]) == KERN_SUCCESS { KeyRemapper.drain(deviceIterators[i]) }
+            }
+        }
+        let center = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
+            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.refreshSoon() })
+        }
+        for name in [NSWorkspace.didActivateApplicationNotification, NSWorkspace.didDeactivateApplicationNotification] {
+            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+                guard app?.bundleIdentifier == MouseManager.settingsID else { return }
+                self?.settingsInFront = name == NSWorkspace.didActivateApplicationNotification
+                self?.refreshSoon()
+            })
+        }
+    }
+
+    private static let settingsID = "com.apple.systempreferences"
+
+    /// The HID event system catches up a moment after the registry does, and a mouse can need longer after waking.
+    private func refreshSoon() {
+        pendingRefresh.forEach { $0.cancel() }
+        pendingRefresh = [0.7, 2.5].map { delay in
+            let work = DispatchWorkItem { [weak self] in self?.refreshDevices() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+            return work
+        }
+    }
+
+    /// Every few seconds only while someone can change or watch the settings. Otherwise a rare check,
+    /// and only while mice carry values from MacMate.
+    private func schedulePoll() {
+        let interval: TimeInterval? = panelIsOpen || settingsInFront ? 4 : UserDefaults.standard.bool(forKey: Keys.mousePointerOwned) ? 120 : nil
+        guard interval != pollTimer?.timeInterval else { return }
+        pollTimer?.invalidate()
+        pollTimer = interval.map { seconds in
+            let t = Timer(timeInterval: seconds, repeats: true) { [weak self] _ in self?.refreshDevices() }
+            t.tolerance = seconds / 4
+            RunLoop.main.add(t, forMode: .common)
+            return t
+        }
     }
 
     /// Shows fixed sample devices (used only when rendering documentation screenshots).
     func loadDemo(_ sample: [PointingDevice]) {
         pollTimer?.invalidate()
+        pollTimer = nil
         devices = sample
     }
 
@@ -209,13 +293,20 @@ final class MouseManager: ObservableObject {
                 found[id] = existing
             } else {
                 found[id] = PointingDevice(id: id, name: name, vendorID: vendor, productID: product, transport: transport,
-                                           isThirdPartyMouse: third, battery: battery)
+                                           isThirdPartyMouse: third, mayHaveWheel: !builtIn && !trackpadLike && !lower.contains("apple internal"),
+                                           battery: battery)
             }
             if third { handles[id, default: []].append(s) }
         }
         let list = found.values.sorted { ($0.isThirdPartyMouse ? 0 : 1, $0.name) < ($1.isThirdPartyMouse ? 0 : 1, $1.name) }
         if list != devices { devices = list }
+        let wheel = list.contains(where: \.mayHaveWheel)
+        if wheel != wheelConnected.get() {
+            wheelConnected.set(wheel)
+            EventTapHub.shared.update()
+        }
         applyPointerSettings(to: handles)
+        if notifyPort != nil { schedulePoll() }
     }
 
     /// Applies the pointer settings right away, e.g. after a switch or slider changes.
@@ -266,7 +357,7 @@ final class MouseManager: ObservableObject {
 
 /// Turns chunky wheel notches into a short eased glide of pixel-precise scroll events.
 final class SmoothScroller {
-    private let queue = DispatchQueue(label: "macmate.scroll", qos: .userInteractive)
+    private let queue = DispatchQueue(label: "macmate.scroll", qos: .userInteractive, autoreleaseFrequency: .workItem)
     private var timer: DispatchSourceTimer?
     private var remainX = 0.0, remainY = 0.0
     private var carryX = 0.0, carryY = 0.0

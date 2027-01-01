@@ -90,6 +90,8 @@ final class IconCache {
         cache[path] = img
         return img
     }
+
+    func clear() { cache.removeAll() }
 }
 
 /// Total allocated size of a file or directory tree.

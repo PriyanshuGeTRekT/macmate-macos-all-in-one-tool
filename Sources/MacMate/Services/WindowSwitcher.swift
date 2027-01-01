@@ -97,7 +97,9 @@ final class WindowSwitcher {
 
     func start() {
         UserDefaults.standard.register(defaults: [Keys.previewsSwitcher: false, Keys.previewsDock: false])
-        EventTapHub.shared.add { [weak self] type, event in self?.handle(type, event) ?? false }
+        EventTapHub.shared.add(needs: { UserDefaults.standard.bool(forKey: Keys.switcherEnabled) ? [.keys] : [] }) { [weak self] type, event in
+            self?.handle(type, event) ?? false
+        }
     }
 
     // MARK: Tap thread
