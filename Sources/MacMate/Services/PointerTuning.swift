@@ -50,6 +50,13 @@ enum PointerTuning {
         return Values(linear: number(linearKey)?.boolValue ?? false, speed: number(speedKey)?.intValue ?? 0)
     }
 
+    static func hasSpeed(_ s: IOHIDServiceClient) -> Bool { IOHIDServiceClientCopyProperty(s, speedKey as CFString) != nil }
+
+    /// Runs `restore` on every service and returns the mice where any of them failed.
+    static func failures<S>(in handles: [String: [S]], _ restore: (S) -> Bool) -> [String] {
+        handles.filter { $0.value.map(restore).contains(false) }.map(\.key).sorted()
+    }
+
     /// Brings one mouse to `values` and reads them back. Writes nothing when they are already set.
     /// Returns false when the mouse did not take them.
     @discardableResult

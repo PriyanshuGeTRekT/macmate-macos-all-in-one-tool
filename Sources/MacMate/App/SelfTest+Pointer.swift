@@ -21,6 +21,11 @@ extension SelfTest {
         check("own speed keeps acceleration off in System Settings", wanted(own: true, system: custom)?.linear == true)
         check("own speed is limited", wanted(own: true, speed: 9, system: normal)?.speed == 3 * 65536)
 
+        var tried: [Int] = []
+        let failed = P.failures(in: ["a": [1, 2], "b": [3], "c": []]) { tried.append($0); return $0 != 1 }
+        check("a mouse that refuses to be restored is reported", failed == ["a"], "\(failed)")
+        check("every mouse is restored even when one refuses", tried.sorted() == [1, 2, 3], "\(tried)")
+
         guard !ci else { return }
         // On the real mouse: set, read back, and make sure no other pointing device changed.
         guard let client = P.makeClient(), let services = IOHIDEventSystemClientCopyServices(client) as? [IOHIDServiceClient] else {
@@ -40,6 +45,13 @@ extension SelfTest {
         let target = P.Values(linear: !before.linear, speed: 98304)
         check("mouse takes acceleration and speed", P.apply(target, to: mouse) && P.read(mouse) == target, "\(P.read(mouse))")
         check("trackpad and other devices unchanged", others.map(state) == othersBefore, "\(others.count) checked")
+        let d = UserDefaults.standard, owned = d.bool(forKey: Keys.mousePointerOwned)
+        d.set(true, forKey: Keys.mousePointerOwned)
+        let refused = MouseManager.shared.restorePointerSettings { _ in false }
+        check("failed restore is kept for another try", !refused.isEmpty && d.bool(forKey: Keys.mousePointerOwned), "\(refused)")
+        let retried = MouseManager.shared.restorePointerSettings { _ in true }
+        check("finished restore is forgotten", retried.isEmpty && !d.bool(forKey: Keys.mousePointerOwned))
+        d.set(owned, forKey: Keys.mousePointerOwned)
         check("mouse gets its old values back", P.apply(before, to: mouse) && P.read(mouse) == before, "\(P.read(mouse))")
     }
 }
