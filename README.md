@@ -381,7 +381,7 @@ The per-app figures cover processor energy. The display, graphics, radios and th
 ## Known limitations
 
 - **Not notarized.** The download needs the one-time "Open Anyway" step. Building from source avoids it.
-- **Permissions after updates.** Builds are ad-hoc signed, so macOS can drop Accessibility access after an update, and mouse, window and keyboard features stop working. In System Settings › Privacy & Security › Accessibility, remove MacMate with **−** and add it again with **+**.
+- **Permissions after updates.** Releases after 1.1.1 keep their permissions when you update. Updating from 1.1.1 or earlier, or building from source, can drop Accessibility access, and mouse, window and keyboard features stop working. In System Settings › Privacy & Security › Accessibility, remove MacMate with **−** and add it again with **+**.
 - **Per-app energy is processor energy.** GPU and display power aren't attributed to individual apps.
 - **External monitor brightness** needs a monitor that supports DDC/CI over the port you use (some docks and HDMI adapters block it); MacMate falls back to dimming in software.
 - **Per-app volume** can briefly play an app at full volume (about a tenth of a second) before its saved level is re-applied.

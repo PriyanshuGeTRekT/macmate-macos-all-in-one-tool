@@ -23,13 +23,13 @@ cd macmate-macos-all-in-one-tool
 ./build.sh
 ```
 
-`build.sh` runs `swift build -c release`, assembles `dist/MacMate.app`, adds the icon and signs it ad hoc. To try your build:
+`build.sh` runs `swift build -c release`, assembles `dist/MacMate.app`, adds the icon and signs it. Without the maintainer's certificate the build is signed ad hoc, which is fine for development. To try your build:
 
 ```bash
 ditto dist/MacMate.app /Applications/MacMate.app && open /Applications/MacMate.app
 ```
 
-Quit any copy of MacMate that is already running first. Each rebuild changes the ad-hoc signature, so macOS may ask for Accessibility access again: switch MacMate off and on in **System Settings › Privacy & Security › Accessibility**.
+Quit any copy of MacMate that is already running first. Each ad-hoc rebuild looks like a new app to macOS, so Accessibility access can stop working: remove MacMate with **−** in **System Settings › Privacy & Security › Accessibility** and add it again with **+**.
 
 For a quick compile check without packaging, `swift build` is enough.
 
@@ -134,3 +134,20 @@ Keep each tab fitting the 400 × 620 pt panel. Put rarely used options behind a 
 5. Open a pull request and fill in the template. CI builds the app and runs the self-test on every pull request.
 
 By contributing, you agree that your contributions are licensed under the [MIT License](LICENSE).
+
+## Releasing
+
+Releases are signed with one self-made certificate, **MacMate Release Signing**. It costs nothing and does not replace notarization, but it keeps the app's identity the same, so macOS keeps Accessibility and other permissions after an update. Its fingerprint is in `build.sh`.
+
+1. Set the new version in `Packaging/Info.plist` (and raise `CFBundleVersion`), `docs/index.html`, `.github/ISSUE_TEMPLATE/bug_report.yml` and `CHANGELOG.md`.
+2. Run `./build.sh --release`. It stops if this Mac does not have the certificate.
+3. Zip the app and copy it under both names:
+
+   ```bash
+   ditto -c -k --norsrc --noextattr --keepParent dist/MacMate.app MacMate-X.Y.Z.zip && cp MacMate-X.Y.Z.zip MacMate.zip
+   ```
+
+4. Put the version and the zip's SHA-256 (`shasum -a 256 MacMate-X.Y.Z.zip`) in `Casks/macmate.rb`.
+5. Merge, then publish a GitHub release tagged `vX.Y.Z` with both zip files.
+
+**The private key** lives in the maintainer's login keychain and never in this repository. Keep a backup: in Keychain Access, select the certificate together with its key, choose **File › Export Items**, save a `.p12` file with a strong password and store it in a password manager. Opening that file on another Mac makes it able to sign releases. If the key is lost, a new certificate means every user has to grant the permissions again. If someone else gets it, they can sign apps that macOS treats as MacMate.
