@@ -242,7 +242,7 @@ struct InputTab: View {
                         }
                     }
                     if !mouse.pointerRefused.isEmpty {
-                        Label("Not accepted by \(mouse.pointerRefused.joined(separator: ", ")).", systemImage: "exclamationmark.triangle")
+                        Label("\(mouse.pointerRefused.joined(separator: ", ")) did not accept the change.", systemImage: "exclamationmark.triangle")
                             .foregroundStyle(.orange)
                     }
                 } header: {

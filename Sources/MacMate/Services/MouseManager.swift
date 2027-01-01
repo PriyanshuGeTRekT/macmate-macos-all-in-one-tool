@@ -87,8 +87,8 @@ final class MouseManager: ObservableObject {
     private let scroller = SmoothScroller()
     private var hidClient: IOHIDEventSystemClient?
     private var pollTimer: Timer?
-    private var pointerServices: [IOHIDServiceClient] = []
-    /// Names of connected mice that did not accept the pointer settings.
+    private var pointerServices: [String: [IOHIDServiceClient]] = [:]
+    /// Names of connected mice that did not accept the pointer settings, or did not go back to the system ones.
     @Published private(set) var pointerRefused: [String] = []
 
     var thirdPartyMice: [PointingDevice] { devices.filter(\.isThirdPartyMouse) }
@@ -223,34 +223,43 @@ final class MouseManager: ObservableObject {
 
     /// Gives every mouse its System Settings values back. Call from applicationWillTerminate.
     func restoreOnQuit() {
-        guard UserDefaults.standard.bool(forKey: Keys.mousePointerOwned) else { return }
         let system = PointerTuning.system()
-        for s in pointerServices { PointerTuning.apply(system, to: s) }
-        UserDefaults.standard.set(false, forKey: Keys.mousePointerOwned)
+        restorePointerSettings { PointerTuning.apply(system, to: $0) }
+    }
+
+    /// Returns the names of the mice that refused. MacMate keeps owning the values then, so the next refresh,
+    /// or the next launch, tries again.
+    @discardableResult
+    func restorePointerSettings(_ restore: (IOHIDServiceClient) -> Bool) -> [String] {
+        let d = UserDefaults.standard
+        guard d.bool(forKey: Keys.mousePointerOwned) else { return [] }
+        // A service without a speed has nothing to restore.
+        let failed = PointerTuning.failures(in: pointerServices.mapValues { $0.filter(PointerTuning.hasSpeed) }, restore)
+        if failed.isEmpty { d.set(false, forKey: Keys.mousePointerOwned) }
+        return names(failed)
+    }
+
+    private func names(_ ids: [String]) -> [String] {
+        ids.map { id in devices.first { $0.id == id }?.name ?? "Mouse" }.sorted()
     }
 
     /// Runs on every device refresh. It compares before it writes, so a mouse that was reconnected, or reset
     /// by sleep or System Settings, gets its values again, and a mouse that has them is left alone.
     private func applyPointerSettings(to handles: [String: [IOHIDServiceClient]]) {
-        pointerServices = handles.values.flatMap { $0 }
+        pointerServices = handles
         let d = UserDefaults.standard
         let system = PointerTuning.system()
         guard let wanted = PointerTuning.wanted(enabled: d.bool(forKey: Keys.mouseEnabled), accelerationOff: d.bool(forKey: Keys.mouseLinear),
                                                 speedOverride: d.bool(forKey: Keys.mouseSpeedOverride), speed: d.double(forKey: Keys.mouseSpeed),
                                                 system: system) else {
             // The flag survives a crash, so values left behind by one are still undone.
-            restoreOnQuit()
-            if !pointerRefused.isEmpty { pointerRefused = [] }
+            let refused = restorePointerSettings { PointerTuning.apply(system, to: $0) }
+            if refused != pointerRefused { pointerRefused = refused }
             return
         }
         if !d.bool(forKey: Keys.mousePointerOwned) { d.set(true, forKey: Keys.mousePointerOwned) }
-        var refused: [String] = []
-        for (id, services) in handles {
-            // A receiver can expose several pointer services; one that works is enough.
-            let results = services.map { PointerTuning.apply(wanted, to: $0) }
-            if !results.contains(true) { refused.append(devices.first { $0.id == id }?.name ?? "Mouse") }
-        }
-        refused.sort()
+        // A receiver can expose several pointer services; one that works is enough.
+        let refused = names(handles.filter { !$0.value.map { PointerTuning.apply(wanted, to: $0) }.contains(true) }.map(\.key))
         if refused != pointerRefused { pointerRefused = refused }
     }
 }
